@@ -35,8 +35,9 @@ layers:
         geometry: line
         min_zoom: 13
         include_when:
-          highway: footway
-          footway: sidewalk
+          __all__:
+            highway: footway
+            footway: sidewalk
         attributes:
           - { key: highway, tag_value: highway }
           - { key: footway, tag_value: footway }
