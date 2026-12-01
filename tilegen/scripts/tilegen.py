@@ -2,6 +2,7 @@
 
 import os
 import sys
+from pathlib import Path
 from datetime import UTC, datetime, timedelta
 
 import click
@@ -38,7 +39,7 @@ def cli():
 
 @cli.command()
 @click.argument('area', required=True)
-@click.option('--osm-path', type=click.Path(exists=True, dir_okay=False, path_type=__import__('pathlib').Path), default=None, help='Use a local OSM PBF instead of downloading one')
+@click.option('--osm-path', type=click.Path(exists=True, dir_okay=False, path_type=Path), default=None, help='Use a local OSM PBF instead of downloading one')
 def make_sidewalks(area: str, osm_path):
     """Generate a separate sidewalk-tag vector overlay (MBTiles and PMTiles)."""
     if area not in get_tilegen_config().areas:
