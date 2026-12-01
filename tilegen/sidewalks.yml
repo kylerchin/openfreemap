@@ -1,0 +1,51 @@
+# Optional overlay. This does not replace or modify the OpenMapTiles transportation layer.
+schema_name: OpenFreeMap Sidewalks
+schema_description: OSM sidewalk tags on roads and separately mapped sidewalk ways
+attribution: <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
+is_overlay: true
+sources:
+  osm:
+    type: osm
+    url: '${ args.osm_url }'
+    local_path: '${ args.osm_local_path }'
+args:
+  osm_url: geofabrik:monaco
+  osm_local_path: data/sources/monaco.osm.pbf
+layers:
+  - id: road_sidewalk
+    features:
+      - source: osm
+        geometry: line
+        min_zoom: 13
+        include_when:
+          sidewalk: __any__
+        attributes:
+          - { key: sidewalk, tag_value: sidewalk }
+          - { key: highway, tag_value: highway }
+          - { key: sidewalk:left, tag_value: 'sidewalk:left' }
+          - { key: sidewalk:right, tag_value: 'sidewalk:right' }
+          - { key: sidewalk:both, tag_value: 'sidewalk:both' }
+      - source: osm
+        geometry: line
+        min_zoom: 13
+        include_when:
+          'sidewalk:left': __any__
+        attributes:
+          - { key: sidewalk, tag_value: sidewalk }
+          - { key: highway, tag_value: highway }
+          - { key: sidewalk:left, tag_value: 'sidewalk:left' }
+          - { key: sidewalk:right, tag_value: 'sidewalk:right' }
+          - { key: sidewalk:both, tag_value: 'sidewalk:both' }
+  - id: sidewalk
+    features:
+      - source: osm
+        geometry: line
+        min_zoom: 13
+        include_when:
+          highway: footway
+          footway: sidewalk
+        attributes:
+          - { key: highway, tag_value: highway }
+          - { key: footway, tag_value: footway }
+          - { key: surface, tag_value: surface }
+          - { key: wheelchair, tag_value: wheelchair }
