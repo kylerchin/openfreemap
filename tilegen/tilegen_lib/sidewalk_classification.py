@@ -5,6 +5,7 @@ All other OpenMapTiles transportation logic stays identical to the pinned source
 """
 
 import hashlib
+import shutil
 import subprocess
 import tempfile
 from pathlib import Path
@@ -48,7 +49,12 @@ def ensure_sidewalk_classes(planetiler_jar: Path) -> Path:
     """
     override_dir = planetiler_jar.parent / 'sidewalk-classes'
     marker = override_dir / '.version'
-    expected = f'{OVERRIDE_VERSION}:{TRANSPORTATION_BLOB}:{planetiler_jar.stat().st_size}'
+    jar_stat = planetiler_jar.stat()
+    patch_hash = hashlib.sha256(REPLACEMENT.encode()).hexdigest()[:16]
+    expected = (
+        f'{OVERRIDE_VERSION}:{TRANSPORTATION_BLOB}:{patch_hash}:'
+        f'{jar_stat.st_size}:{jar_stat.st_mtime_ns}'
+    )
     class_file = override_dir / 'org/openmaptiles/layers/Transportation.class'
     if class_file.is_file() and marker.is_file() and marker.read_text() == expected:
         return override_dir
@@ -74,8 +80,6 @@ def ensure_sidewalk_classes(planetiler_jar: Path) -> Path:
         if not (classes_dir / 'org/openmaptiles/layers/Transportation.class').is_file():
             raise RuntimeError('Planetiler sidewalk class was not compiled')
         # Use a stable destination; a complete rebuild precedes the marker write.
-        import shutil
-
         if override_dir.exists():
             shutil.rmtree(override_dir)
         shutil.copytree(classes_dir, override_dir)
