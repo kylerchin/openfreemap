@@ -14,7 +14,23 @@ class SidewalkClassificationTests(unittest.TestCase):
         patched = patch_transportation_source(source)
         self.assertEqual(patched, 'before\n' + REPLACEMENT + '\nafter')
         self.assertIn('element.source().hasTag("footway", "sidewalk")', patched)
-        self.assertIn('? "sidewalk" : highwaySubclass(', patched)
+        self.assertIn('? "sidewalk" :', patched)
+        self.assertIn('element.source().hasTag("footway", "crossing")', patched)
+        self.assertIn('? "crossing" :', patched)
+        self.assertIn('"footway".equals(highway) ?', patched)
+        self.assertEqual(patched.count('.setAttr(Fields.SUBCLASS,'), 1)
+
+    def test_subclass_priority_and_fallback(self):
+        # These assertions ensure sidewalk/crossing testing is guarded by
+        # highway=footway and that unrelated path subclasses are preserved.
+        highway_guard = REPLACEMENT.index('"footway".equals(highway) ?')
+        sidewalk_check = REPLACEMENT.index('hasTag("footway", "sidewalk")')
+        crossing_check = REPLACEMENT.index('hasTag("footway", "crossing")')
+        fallback = REPLACEMENT.rindex('highwaySubclass(')
+        self.assertLess(highway_guard, sidewalk_check)
+        self.assertLess(sidewalk_check, crossing_check)
+        self.assertLess(crossing_check, fallback)
+        self.assertEqual(REPLACEMENT.count('highwaySubclass('), 2)
 
     def test_rejects_upstream_source_drift(self):
         with self.assertRaises(ValueError):
