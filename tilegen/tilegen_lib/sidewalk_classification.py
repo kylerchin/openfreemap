@@ -35,16 +35,16 @@ REPLACEMENT = (
 # Keep the upstream route-rank, name, and sac_scale zoom exceptions for
 # sidewalks/crossings, and preserve track/cycleway/bridleway behavior.
 PATH_ZOOM_ORIGINAL = (
-    'case FieldValues.CLASS_TRACK, FieldValues.CLASS_PATH -> routeRank == 1 ? 12 :\\n'
+    'case FieldValues.CLASS_TRACK, FieldValues.CLASS_PATH -> routeRank == 1 ? 12 :\n'
     '          (z13Paths || !nullOrEmpty(element.name()) || routeRank <= 2 || !nullOrEmpty(element.sacScale())) ? 13 : 14;'
 )
 PATH_ZOOM_REPLACEMENT = (
-    'case FieldValues.CLASS_TRACK, FieldValues.CLASS_PATH -> {\\n'
-    '          boolean raisePedestrianPath = "path".equals(highway) ||\\n'
-    '            ("footway".equals(highway) &&\\n'
-    '              !element.source().hasTag("footway", "sidewalk", "crossing"));\\n'
-    '          yield raisePedestrianPath ? 12 : routeRank == 1 ? 12 :\\n'
-    '            (z13Paths || !nullOrEmpty(element.name()) || routeRank <= 2 || !nullOrEmpty(element.sacScale())) ? 13 : 14;\\n'
+    'case FieldValues.CLASS_TRACK, FieldValues.CLASS_PATH -> {\n'
+    '          boolean raisePedestrianPath = "path".equals(highway) ||\n'
+    '            ("footway".equals(highway) &&\n'
+    '              !element.source().hasTag("footway", "sidewalk", "crossing"));\n'
+    '          yield raisePedestrianPath ? 12 : routeRank == 1 ? 12 :\n'
+    '            (z13Paths || !nullOrEmpty(element.name()) || routeRank <= 2 || !nullOrEmpty(element.sacScale())) ? 13 : 14;\n'
     '        }'
 )
 
