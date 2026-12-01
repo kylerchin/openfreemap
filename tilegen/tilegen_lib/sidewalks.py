@@ -27,6 +27,7 @@ def make_sidewalk_tiles(area: str, osm_path: Path | None = None) -> Path:
         f'--osm_url=geofabrik:{area}',
         f'--osm_local_path={osm_path.resolve() if osm_path else run_dir / "data" / "sources" / (area + ".osm.pbf")}',
         '--output=sidewalks.mbtiles',
+        '--download',
         '--storage=mmap',
         '--force',
     ]
