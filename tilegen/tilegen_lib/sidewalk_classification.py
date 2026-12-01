@@ -37,7 +37,7 @@ def patch_transportation_source(source: str) -> str:
 
 
 def _git_blob_sha(content: bytes) -> str:
-    return hashlib.sha1(f'blob {len(content)}\\0'.encode() + content).hexdigest()
+    return hashlib.sha1(f'blob {len(content)}\0'.encode() + content).hexdigest()
 
 
 def ensure_sidewalk_classes(planetiler_jar: Path) -> Path:
