@@ -13,8 +13,7 @@ Crossings (`highway=footway` plus `footway=crossing`) are likewise emitted as `t
 
 Only explicitly mapped crossing way geometries are reclassified; `highway=crossing` nodes or `crossing=*` tags on roads do not create sidewalk or crossing line geometries. The `footway` tag is used directly, avoiding inferred shapes.
 
-Other classification rules, the original geometry, the default path minzooms and all
-existing transportation attributes are unchanged. A road tagged `sidewalk=both`
+Ordinary `highway=footway` (excluding mapped sidewalks and crossings) and `highway=path` ways now appear starting at **zoom 12**. Mapped sidewalks and crossings retain their original Planetiler zoom thresholds: normally z14, with existing z12/z13 exceptions for major hiking routes, named ways and `sac_scale`. Other highway classes such as tracks, cycleways and bridleways keep their previous thresholds. Geometry and all other transportation attributes remain unchanged. A road tagged `sidewalk=both`
 is **not** itself a separately drawn sidewalk: only an explicitly mapped way
 tagged `footway=sidewalk` receives the sidewalk subclass.
 
@@ -43,8 +42,7 @@ The pinned Planetiler JAR embeds the upstream OpenMapTiles Java profile,
 rather than reading a local YAML transportation schema. The tilegen now
 downloads the **exact** `Transportation.java` source from the OpenMapTiles
 commit pinned as a Git submodule inside the chosen Planetiler release.
-Its Git blob hash is verified before a one-line source transformation that
-sets the subclass for `footway=sidewalk` and `footway=crossing` ways.
+Its Git blob hash is verified before guarded source transformations that set subclasses for `footway=sidewalk` and `footway=crossing` and selectively lower the zoom threshold of ordinary footways and hiking paths to z12.
 
 The modified class is compiled with `javac` against the pinned JAR and loaded
 ahead of the JAR on the Java classpath. This happens automatically on the first
