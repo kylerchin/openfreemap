@@ -12,6 +12,7 @@ from tilegen.tilegen_lib.lock import tile_build_lock
 from tilegen.tilegen_lib.mbtiles import update_mbtiles_metadata
 from tilegen.tilegen_lib.planetiler import fetch_wikidata_cache, run_planetiler
 from tilegen.tilegen_lib.pmtiles import make_pmtiles
+from tilegen.tilegen_lib.sidewalks import make_sidewalk_tiles
 from tilegen.tilegen_lib.rclone import (
     delete_run_on_bucket,
     finalize_run_upload,
@@ -33,6 +34,18 @@ def cli():
     """
     Generates tiles and uploads to CloudFlare
     """
+
+
+@cli.command()
+@click.argument('area', required=True)
+@click.option('--osm-path', type=click.Path(exists=True, dir_okay=False, path_type=__import__('pathlib').Path), default=None, help='Use a local OSM PBF instead of downloading one')
+def make_sidewalks(area: str, osm_path):
+    """Generate a separate sidewalk-tag vector overlay (MBTiles and PMTiles)."""
+    if area not in get_tilegen_config().areas:
+        raise click.BadParameter(f'unsupported area: {area}', param_hint='area')
+    with tile_build_lock():
+        result = make_sidewalk_tiles(area, osm_path)
+        click.echo(f'Sidewalk MBTiles and PMTiles written to {result}')
 
 
 @cli.command()
