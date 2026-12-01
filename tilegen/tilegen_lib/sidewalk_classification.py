@@ -1,7 +1,7 @@
 """Build a pinned Planetiler transportation class override to classify mapped sidewalks.
 
 Explicitly mapped highway=footway sidewalks and crossings receive distinct subclasses.
-All other OpenMapTiles transportation logic stays identical to the pinned source.
+Ordinary footways and hiking paths start at z12; sidewalks and crossings retain upstream zoom rules.
 """
 
 import hashlib
@@ -19,7 +19,7 @@ TRANSPORTATION_URL = (
     'https://raw.githubusercontent.com/openmaptiles/planetiler-openmaptiles/'
     f'{OPENMAPTILES_COMMIT}/src/main/java/org/openmaptiles/layers/Transportation.java'
 )
-OVERRIDE_VERSION = 'mapped-pedestrian-subclass-v2'
+OVERRIDE_VERSION = 'pedestrian-subclass-and-selective-z12-v3'
 ORIGINAL = (
     '.setAttr(Fields.SUBCLASS, highwaySubclass(highwayClass, element.publicTransport(), highway))'
 )
@@ -32,11 +32,33 @@ REPLACEMENT = (
 )
 
 
+# Keep the upstream route-rank, name, and sac_scale zoom exceptions for
+# sidewalks/crossings, and preserve track/cycleway/bridleway behavior.
+PATH_ZOOM_ORIGINAL = (
+    'case FieldValues.CLASS_TRACK, FieldValues.CLASS_PATH -> routeRank == 1 ? 12 :\\n'
+    '          (z13Paths || !nullOrEmpty(element.name()) || routeRank <= 2 || !nullOrEmpty(element.sacScale())) ? 13 : 14;'
+)
+PATH_ZOOM_REPLACEMENT = (
+    'case FieldValues.CLASS_TRACK, FieldValues.CLASS_PATH -> {\\n'
+    '          boolean raisePedestrianPath = "path".equals(highway) ||\\n'
+    '            ("footway".equals(highway) &&\\n'
+    '              !element.source().hasTag("footway", "sidewalk", "crossing"));\\n'
+    '          yield raisePedestrianPath ? 12 : routeRank == 1 ? 12 :\\n'
+    '            (z13Paths || !nullOrEmpty(element.name()) || routeRank <= 2 || !nullOrEmpty(element.sacScale())) ? 13 : 14;\\n'
+    '        }'
+)
+
+
 def patch_transportation_source(source: str) -> str:
     """Keep the upstream profile intact except for mapped sidewalk/crossing classification."""
-    if source.count(ORIGINAL) != 1:
-        raise ValueError('Pinned Transportation.java no longer matches expected implementation')
-    return source.replace(ORIGINAL, REPLACEMENT, 1)
+    for original, replacement in (
+        (ORIGINAL, REPLACEMENT),
+        (PATH_ZOOM_ORIGINAL, PATH_ZOOM_REPLACEMENT),
+    ):
+        if source.count(original) != 1:
+            raise ValueError(f'Pinned Transportation.java no longer matches expected implementation: {original}')
+        source = source.replace(original, replacement, 1)
+    return source
 
 
 def _git_blob_sha(content: bytes) -> str:
@@ -52,7 +74,7 @@ def ensure_sidewalk_classes(planetiler_jar: Path) -> Path:
     override_dir = planetiler_jar.parent / 'sidewalk-classes'
     marker = override_dir / '.version'
     jar_stat = planetiler_jar.stat()
-    patch_hash = hashlib.sha256(REPLACEMENT.encode()).hexdigest()[:16]
+    patch_hash = hashlib.sha256((REPLACEMENT + PATH_ZOOM_REPLACEMENT).encode()).hexdigest()[:16]
     expected = (
         f'{OVERRIDE_VERSION}:{TRANSPORTATION_BLOB}:{patch_hash}:'
         f'{jar_stat.st_size}:{jar_stat.st_mtime_ns}'
