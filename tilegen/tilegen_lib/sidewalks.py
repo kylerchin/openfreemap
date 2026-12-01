@@ -13,6 +13,9 @@ def make_sidewalk_tiles(area: str, osm_path: Path | None = None) -> Path:
     if area not in config.areas:
         raise ValueError(f'Unknown tilegen area: {area}')
 
+    if area == 'planet' and osm_path is None:
+        raise ValueError('Planet sidewalk overlay requires --osm-path to a local planet OSM PBF')
+
     schema = Path(__file__).resolve().parents[1] / 'sidewalks.yml'
     run_dir = config.runs_dir / 'sidewalks' / area / datetime.now(UTC).strftime('%Y%m%d_%H%M%S')
     run_dir.mkdir(parents=True, exist_ok=False)
