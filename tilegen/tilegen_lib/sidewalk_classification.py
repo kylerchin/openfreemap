@@ -1,0 +1,84 @@
+"""Build a pinned Planetiler transportation class override to classify mapped sidewalks.
+
+Only highway=footway + footway=sidewalk changes its transportation subclass.
+All other OpenMapTiles transportation logic stays identical to the pinned source.
+"""
+
+import hashlib
+import subprocess
+import tempfile
+from pathlib import Path
+
+import requests
+
+# Exact OpenMapTiles submodule of the Planetiler JAR pinned in install_planetiler.py.
+OPENMAPTILES_COMMIT = '92c0cf958a81da8b27ef5a524e55776600c0e4d8'
+TRANSPORTATION_BLOB = '3aa96089f1f73341e69d48a6956314ddd0733220'
+TRANSPORTATION_URL = (
+    'https://raw.githubusercontent.com/openmaptiles/planetiler-openmaptiles/'
+    f'{OPENMAPTILES_COMMIT}/src/main/java/org/openmaptiles/layers/Transportation.java'
+)
+OVERRIDE_VERSION = 'mapped-sidewalk-subclass-v1'
+ORIGINAL = (
+    '.setAttr(Fields.SUBCLASS, highwaySubclass(highwayClass, element.publicTransport(), highway))'
+)
+REPLACEMENT = (
+    '.setAttr(Fields.SUBCLASS, "footway".equals(highway) && '
+    'element.source().hasTag("footway", "sidewalk") ? "sidewalk" : '
+    'highwaySubclass(highwayClass, element.publicTransport(), highway))'
+)
+
+
+def patch_transportation_source(source: str) -> str:
+    """Keep the upstream profile intact except for mapped sidewalk classification."""
+    if source.count(ORIGINAL) != 1:
+        raise ValueError('Pinned Transportation.java no longer matches expected implementation')
+    return source.replace(ORIGINAL, REPLACEMENT, 1)
+
+
+def _git_blob_sha(content: bytes) -> str:
+    return hashlib.sha1(f'blob {len(content)}\\0'.encode() + content).hexdigest()
+
+
+def ensure_sidewalk_classes(planetiler_jar: Path) -> Path:
+    """Compile classpath-first overrides for the *pinned* Planetiler distribution.
+
+    Place the output beside the jar so a jar reinstall also invalidates the cache.
+    This executes only when the overrides are missing or outdated.
+    """
+    override_dir = planetiler_jar.parent / 'sidewalk-classes'
+    marker = override_dir / '.version'
+    expected = f'{OVERRIDE_VERSION}:{TRANSPORTATION_BLOB}:{planetiler_jar.stat().st_size}'
+    class_file = override_dir / 'org/openmaptiles/layers/Transportation.class'
+    if class_file.is_file() and marker.is_file() and marker.read_text() == expected:
+        return override_dir
+
+    response = requests.get(TRANSPORTATION_URL, timeout=60)
+    response.raise_for_status()
+    source_bytes = response.content
+    if _git_blob_sha(source_bytes) != TRANSPORTATION_BLOB:
+        raise RuntimeError('Downloaded OpenMapTiles Transportation.java does not match pinned Git blob')
+
+    patched = patch_transportation_source(source_bytes.decode('utf-8'))
+    with tempfile.TemporaryDirectory(dir=planetiler_jar.parent) as tempdir:
+        temp = Path(tempdir)
+        java_file = temp / 'org/openmaptiles/layers/Transportation.java'
+        java_file.parent.mkdir(parents=True)
+        java_file.write_text(patched)
+        classes_dir = temp / 'classes'
+        classes_dir.mkdir()
+        subprocess.run(
+            ['javac', '-cp', str(planetiler_jar), '-d', str(classes_dir), str(java_file)],
+            check=True,
+        )
+        if not (classes_dir / 'org/openmaptiles/layers/Transportation.class').is_file():
+            raise RuntimeError('Planetiler sidewalk class was not compiled')
+        # Use a stable destination; a complete rebuild precedes the marker write.
+        import shutil
+
+        if override_dir.exists():
+            shutil.rmtree(override_dir)
+        shutil.copytree(classes_dir, override_dir)
+        marker.write_text(expected)
+
+    return override_dir
