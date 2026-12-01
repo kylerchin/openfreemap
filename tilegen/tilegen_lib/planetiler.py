@@ -4,6 +4,7 @@ import subprocess
 from datetime import UTC, datetime
 from pathlib import Path
 
+from tilegen.tilegen_lib.sidewalk_classification import ensure_sidewalk_classes
 from tilegen.tilegen_lib.tilegen_config import get_tilegen_config
 
 from .btrfs import cleanup_folder
@@ -106,12 +107,15 @@ def _wikidata_cache_path(area: str) -> Path:
 def _planetiler_command(area: str, geotools_dir: Path) -> list[str | Path]:
     # https://github.com/onthegomap/planetiler/discussions/690#discussioncomment-7756397
     java_memory_gb = 30 if area == 'planet' else 1
+    jar = get_tilegen_config().planetiler_path
+    override_classes = ensure_sidewalk_classes(jar)
     return [
         'java',
         f'-Xmx{java_memory_gb}g',
         f'-DEPSG-HSQL.directory={geotools_dir}',
-        '-jar',
-        get_tilegen_config().planetiler_path,
+        '-cp',
+        f'{override_classes}:{jar}',
+        'com.onthegomap.planetiler.Main',
         f'--area={area}',
         '--download',
         '--download-threads=10',
