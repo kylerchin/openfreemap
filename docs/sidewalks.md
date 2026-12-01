@@ -2,14 +2,16 @@
 
 Separately mapped sidewalks (`highway=footway` and `footway=sidewalk`) are tagged
 as `transportation.subclass=sidewalk` in the normal OpenMapTiles output.
-Other `highway=footway` ways remain `transportation.subclass=footway`.
+Crossings (`highway=footway` plus `footway=crossing`) are likewise emitted as `transportation.subclass=crossing`. Other `highway=footway` ways remain `transportation.subclass=footway`.
 
 | OSM way tags | Transportation layer | Subclass |
 | --- | --- | --- |
 | `highway=footway`, `footway=sidewalk` | `transportation` | `sidewalk` |
-| `highway=footway`, `footway=crossing` | `transportation` | `footway` |
+| `highway=footway`, `footway=crossing` | `transportation` | `crossing` |
 | `highway=footway` | `transportation` | `footway` |
 | `highway=path` | `transportation` | `path` |
+
+Only explicitly mapped crossing way geometries are reclassified; `highway=crossing` nodes or `crossing=*` tags on roads do not create sidewalk or crossing line geometries. The `footway` tag is used directly, avoiding inferred shapes.
 
 Other classification rules, the original geometry, the default path minzooms and all
 existing transportation attributes are unchanged. A road tagged `sidewalk=both`
@@ -31,8 +33,9 @@ In MapLibre GL, add separate line layers with the existing vector source:
 }
 ```
 
+Filter crossings independently with `["==", ["get", "subclass"], "crossing"]`.
 Filter other footways with `["==", ["get", "subclass"], "footway"]` or exclude
-`sidewalk` from a general path line layer to avoid duplicate styling.
+`sidewalk` and `crossing` from a general path line layer to avoid duplicate styling.
 
 ## How this works
 
@@ -41,7 +44,7 @@ rather than reading a local YAML transportation schema. The tilegen now
 downloads the **exact** `Transportation.java` source from the OpenMapTiles
 commit pinned as a Git submodule inside the chosen Planetiler release.
 Its Git blob hash is verified before a one-line source transformation that
-sets the subclass for `footway=sidewalk` ways.
+sets the subclass for `footway=sidewalk` and `footway=crossing` ways.
 
 The modified class is compiled with `javac` against the pinned JAR and loaded
 ahead of the JAR on the Java classpath. This happens automatically on the first
@@ -69,6 +72,5 @@ Then run a small tile generation:
 ```
 
 Inspect `transportation` features in the output using
-[the tile-inspection guide](inspecting_tiles.md) to confirm sidewalk and ordinary
-footway features have distinct subclasses. The full-planet run is not required
+[the tile-inspection guide](inspecting_tiles.md) to confirm sidewalk, crossing, and ordinary footway features have distinct subclasses. The full-planet run is not required
 to check the classification, but public tiles will only change after deployment.
