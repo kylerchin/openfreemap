@@ -1,6 +1,6 @@
 """Build a pinned Planetiler transportation class override to classify mapped sidewalks.
 
-Only highway=footway + footway=sidewalk changes its transportation subclass.
+Explicitly mapped highway=footway sidewalks and crossings receive distinct subclasses.
 All other OpenMapTiles transportation logic stays identical to the pinned source.
 """
 
@@ -19,19 +19,21 @@ TRANSPORTATION_URL = (
     'https://raw.githubusercontent.com/openmaptiles/planetiler-openmaptiles/'
     f'{OPENMAPTILES_COMMIT}/src/main/java/org/openmaptiles/layers/Transportation.java'
 )
-OVERRIDE_VERSION = 'mapped-sidewalk-subclass-v1'
+OVERRIDE_VERSION = 'mapped-pedestrian-subclass-v2'
 ORIGINAL = (
     '.setAttr(Fields.SUBCLASS, highwaySubclass(highwayClass, element.publicTransport(), highway))'
 )
 REPLACEMENT = (
-    '.setAttr(Fields.SUBCLASS, "footway".equals(highway) && '
-    'element.source().hasTag("footway", "sidewalk") ? "sidewalk" : '
+    '.setAttr(Fields.SUBCLASS, "footway".equals(highway) ? '
+    '(element.source().hasTag("footway", "sidewalk") ? "sidewalk" : '
+    'element.source().hasTag("footway", "crossing") ? "crossing" : '
+    'highwaySubclass(highwayClass, element.publicTransport(), highway)) : '
     'highwaySubclass(highwayClass, element.publicTransport(), highway))'
 )
 
 
 def patch_transportation_source(source: str) -> str:
-    """Keep the upstream profile intact except for mapped sidewalk classification."""
+    """Keep the upstream profile intact except for mapped sidewalk/crossing classification."""
     if source.count(ORIGINAL) != 1:
         raise ValueError('Pinned Transportation.java no longer matches expected implementation')
     return source.replace(ORIGINAL, REPLACEMENT, 1)
